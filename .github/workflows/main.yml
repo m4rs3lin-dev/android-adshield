@@ -103,3 +103,19 @@ jobs:
               --title "Debug APK (run ${{ github.run_id }})" \
               --notes "Debug APK, собран из ветки ${{ github.ref_name }} (коммит ${{ github.sha }}). Подписан отладочным ключом. SHA-256: $SHA"
           fi
+
+      # Копия APK файлом в ветке: артефакты и релизные ассеты отдаются с чужих хостов,
+      # а из ветки файл можно скачать и через git. Коммит от GITHUB_TOKEN не триггерит workflow повторно.
+      - name: Положить APK в ветку
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/*.apk out/AdShield-debug.apk
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add out/AdShield-debug.apk
+          if git diff --cached --quiet; then
+            echo "APK не изменился"
+          else
+            git commit -q -m "Add built debug APK [skip ci]"
+            git push origin "HEAD:refs/heads/${{ github.ref_name }}"
+          fi
