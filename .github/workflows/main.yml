@@ -88,3 +88,18 @@ jobs:
         with:
           name: app-debug
           path: android/app/build/outputs/apk/debug/*.apk
+
+      - name: Выложить APK в GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(echo android/app/build/outputs/apk/debug/*.apk)
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          TAG="debug-build-${{ github.run_id }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --prerelease \
+              --title "Debug APK (run ${{ github.run_id }})" \
+              --notes "Debug APK, собран из ветки ${{ github.ref_name }} (коммит ${{ github.sha }}). Подписан отладочным ключом. SHA-256: $SHA"
+          fi
