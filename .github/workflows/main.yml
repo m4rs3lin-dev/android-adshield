@@ -3,7 +3,10 @@ name: Build Android APK
 on:
   workflow_dispatch: # добавляет кнопку ручного запуска в GitHub Actions
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'arena/**' ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -19,18 +22,28 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Установить Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Настроить Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # В репозитории закоммичены локальные файлы конкретной машины: оба ломают CI
+      # (local.properties указывает на несуществующий sdk.dir, keystore.properties —
+      # на отсутствующий .jks). В CI их не используем.
+      - name: Убрать локальные файлы машины
+        run: rm -f android/local.properties android/keystore.properties
+
       - name: Выдать права на запуск gradlew
+        working-directory: android
         run: chmod +x ./gradlew
 
-      - name: Собрать Debug APK
-        run: ./gradlew assembleDebug
+      - name: Собрать Debug APK и прогнать unit-тесты
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug
 
       - name: Сохранить APK в артефакты
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
-env:
+          path: android/app/build/outputs/apk/debug/*.apk
