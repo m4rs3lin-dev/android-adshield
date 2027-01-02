@@ -22,8 +22,16 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Установить Android SDK
-        uses: android-actions/setup-android@v3
+      # На ubuntu-latest Android SDK предустановлен в образе; android-actions/setup-android@v3
+      # на текущем образе падает, поэтому лицензии и недостающие пакеты ставим напрямую.
+      - name: Принять лицензии и доустановить пакеты SDK 37
+        continue-on-error: true
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          which sdkmanager || ls "$ANDROID_HOME/cmdline-tools" || true
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platform-tools" "platforms;android-37.1" "build-tools;37.0.0" || true
+          sdkmanager --list_installed || true
 
       - name: Настроить Gradle
         uses: gradle/actions/setup-gradle@v4
