@@ -46,9 +46,22 @@ jobs:
         working-directory: android
         run: chmod +x ./gradlew
 
+      - name: Диагностика SDK
+        run: |
+          sdkmanager --list_installed > sdk.txt 2>&1 || true
+          echo "::notice title=Installed SDK packages::$(grep -o 'platforms;[^ ]*\|build-tools;[^ ]*\|cmdline-tools;[^ ]*' sdk.txt | tr '\n' ' ' | head -c 3000)"
+
       - name: Собрать Debug APK и прогнать unit-тесты
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: |
+          set +e
+          ./gradlew testDebugUnitTest assembleDebug --stacktrace > build.log 2>&1
+          code=$?
+          tail -n 80 build.log
+          if [ $code -ne 0 ]; then
+            echo "::error title=Gradle failed::$(tail -n 50 build.log | tr '\n' '|' | cut -c1-6000)"
+          fi
+          exit $code
 
       - name: Сохранить APK в артефакты
         uses: actions/upload-artifact@v4
