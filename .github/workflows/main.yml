@@ -42,6 +42,26 @@ jobs:
       - name: Убрать локальные файлы машины
         run: rm -f android/local.properties android/keystore.properties
 
+      # В репозитории нет gradle/wrapper/gradle-wrapper.jar (только .properties и скрипты),
+      # поэтому ./gradlew на свежем клоне падает с "Unable to access jarfile".
+      # Восстанавливаем jar официальным дистрибутивом Gradle той же версии, что в wrapper properties.
+      - name: Восстановить отсутствующий gradle-wrapper.jar
+        working-directory: android
+        run: |
+          set +e
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            curl -fsSLo /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+            unzip -q /tmp/gradle.zip -d /tmp
+            /tmp/gradle-9.9.4/bin/gradle wrapper --gradle-version 9.9.4 --distribution-type bin > wrapper-gen.log 2>&1
+            code=$?
+            tail -n 40 wrapper-gen.log
+            if [ $code -ne 0 ]; then
+              echo "::error title=Wrapper generation failed::$(tail -n 40 wrapper-gen.log | tr '\n' '|' | cut -c1-6000)"
+              exit $code
+            fi
+          fi
+          ls -l gradle/wrapper/
+
       - name: Выдать права на запуск gradlew
         working-directory: android
         run: chmod +x ./gradlew
